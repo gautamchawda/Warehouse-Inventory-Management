@@ -9,7 +9,7 @@ class ProductForm(forms.ModelForm):
         fields = ['name', 'barcode', 'category', 'unit_price', 'reorder_level']
 
 
-class StockTransactionForm(forms.ModelForm):
+class StockMovementForm(forms.ModelForm):
     class Meta:
         model = StockTransaction
-        fields = ['product', 'quantity', 'type']
+        fields = ['quantity', 'type']

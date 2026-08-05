@@ -9,10 +9,12 @@
             <th>Unit Price</th>
             <th>Reorder Level</th>
             <th>Current Stock</th>
+            <th>Actions</th>
+            <th>Log Stock Movement</th>
         </tr>
     </thead>
     <tbody>
-        {% for product in products %}
+        {% for product, stock_form in products_with_forms %}
         <tr>
             <td>{{ product.name }}</td>
             <td>{{ product.barcode }}</td>
@@ -20,6 +22,20 @@
             <td>{{ product.unit_price }}</td>
             <td>{{ product.reorder_level }}</td>
             <td>{{ product.current_stock }}</td>
+            <td>
+                <a href="{% url 'edit_product' product.id %}">Edit</a>
+                <form method="post" action="{% url 'delete_product' product.id %}">
+                    {% csrf_token %}
+                    <button type="submit">Delete</button>
+                </form>
+            </td>
+            <td>
+                <form method="post" action="{% url 'log_stock_movement' product.id %}">
+                    {% csrf_token %}
+                    {{ stock_form.as_p }}
+                    <button type="submit">Log</button>
+                </form>
+            </td>
         </tr>
         {% endfor %}
     </tbody>
@@ -30,11 +46,4 @@
     {% csrf_token %}
     {{ product_form.as_p }}
     <button type="submit">Add Product</button>
-</form>
-
-<h2>Log Stock Movement</h2>
-<form method="post" action="{% url 'add_stock_transaction' %}">
-    {% csrf_token %}
-    {{ stock_form.as_p }}
-    <button type="submit">Log Movement</button>
 </form>
