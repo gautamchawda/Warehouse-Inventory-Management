@@ -10,3 +10,30 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def current_stock(self):
+        total = 0
+        for txn in self.transactions.all():
+            if txn.type == StockTransaction.IN:
+                total += txn.quantity
+            else:
+                total -= txn.quantity
+        return total
+
+
+class StockTransaction(models.Model):
+    IN = 'IN'
+    OUT = 'OUT'
+    TYPE_CHOICES = [
+        (IN, 'In'),
+        (OUT, 'Out'),
+    ]
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='transactions')
+    quantity = models.PositiveIntegerField()
+    type = models.CharField(max_length=3, choices=TYPE_CHOICES)
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.product.name} {self.type} {self.quantity}"

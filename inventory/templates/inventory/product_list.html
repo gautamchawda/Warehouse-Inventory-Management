@@ -1,3 +1,5 @@
+<h1>Products</h1>
+
 <table>
     <thead>
         <tr>
@@ -6,6 +8,7 @@
             <th>Category</th>
             <th>Unit Price</th>
             <th>Reorder Level</th>
+            <th>Current Stock</th>
         </tr>
     </thead>
     <tbody>
@@ -16,7 +19,22 @@
             <td>{{ product.category }}</td>
             <td>{{ product.unit_price }}</td>
             <td>{{ product.reorder_level }}</td>
+            <td>{{ product.current_stock }}</td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
+
+<h2>Add Product</h2>
+<form method="post" action="{% url 'add_product' %}">
+    {% csrf_token %}
+    {{ product_form.as_p }}
+    <button type="submit">Add Product</button>
+</form>
+
+<h2>Log Stock Movement</h2>
+<form method="post" action="{% url 'add_stock_transaction' %}">
+    {% csrf_token %}
+    {{ stock_form.as_p }}
+    <button type="submit">Log Movement</button>
+</form>
