@@ -46,7 +46,7 @@ class StockTransaction(models.Model):
         (OUT, 'Out'),
     ]
 
-    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='transactions')
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name='transactions')
     quantity = models.PositiveIntegerField()
     type = models.CharField(max_length=3, choices=TYPE_CHOICES)
     timestamp = models.DateTimeField(auto_now_add=True)

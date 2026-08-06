@@ -24,10 +24,7 @@
             <td>{{ product.current_stock }}</td>
             <td>
                 <a href="{% url 'edit_product' product.id %}">Edit</a>
-                <form method="post" action="{% url 'delete_product' product.id %}">
-                    {% csrf_token %}
-                    <button type="submit">Delete</button>
-                </form>
+                <a href="{% url 'delete_product' product.id %}">Delete</a>
             </td>
             <td>
                 <form method="post" action="{% url 'log_stock_movement' product.id %}">

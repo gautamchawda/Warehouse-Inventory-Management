@@ -43,11 +43,12 @@ def edit_product(request, pk):
     return render(request, 'inventory/product_edit.html', {'form': form, 'product': product})
 
 
-@require_POST
 def delete_product(request, pk):
     product = get_object_or_404(Product, pk=pk)
-    product.delete()
-    return redirect('product_list')
+    if request.method == 'POST':
+        product.delete()
+        return redirect('product_list')
+    return render(request, 'inventory/product_confirm_delete.html', {'product': product})
 
 
 @require_POST
