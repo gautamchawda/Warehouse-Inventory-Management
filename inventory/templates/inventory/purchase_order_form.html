@@ -1,0 +1,16 @@
+<h1>Create Purchase Order</h1>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+
+    <h2>Items</h2>
+    {{ formset.management_form }}
+    {% for item_form in formset %}
+        {{ item_form.as_p }}
+    {% endfor %}
+
+    <button type="submit">Create Purchase Order</button>
+</form>
+
+<a href="{% url 'purchase_order_list' %}">Back to Purchase Orders</a>

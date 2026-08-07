@@ -1,5 +1,7 @@
 <h1>Products</h1>
 
+<p><a href="{% url 'purchase_order_list' %}">Purchase Orders</a></p>
+
 <table>
     <thead>
         <tr>
@@ -15,13 +17,20 @@
     </thead>
     <tbody>
         {% for product, stock_form in products_with_forms %}
-        <tr>
+        <tr{% if product.current_stock <= product.reorder_level %} style="background-color: #ffdddd;"{% endif %}>
             <td>{{ product.name }}</td>
             <td>{{ product.barcode }}</td>
             <td>{{ product.category }}</td>
             <td>{{ product.unit_price }}</td>
             <td>{{ product.reorder_level }}</td>
-            <td>{{ product.current_stock }}</td>
+            <td>
+                {% for warehouse, qty in product.stock_by_warehouse.items %}
+                    {{ warehouse }}: {{ qty }}<br>
+                {% empty %}
+                    No stock recorded
+                {% endfor %}
+                {% if product.current_stock <= product.reorder_level %}<strong>[Low Stock]</strong>{% endif %}
+            </td>
             <td>
                 <a href="{% url 'edit_product' product.id %}">Edit</a>
                 <a href="{% url 'delete_product' product.id %}">Delete</a>

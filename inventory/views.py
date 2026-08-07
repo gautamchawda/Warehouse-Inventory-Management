@@ -1,8 +1,9 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import ProductForm, StockMovementForm
-from .models import Product
+from .forms import ProductForm, PurchaseOrderForm, PurchaseOrderItemFormSet, StockMovementForm
+from .models import Product, PurchaseOrder, StockTransaction, Warehouse
 
 
 def _render_product_list(request, product_form=None, stock_forms=None):
@@ -61,3 +62,38 @@ def log_stock_movement(request, pk):
         txn.save()
         return redirect('product_list')
     return _render_product_list(request, stock_forms={product.id: form})
+
+
+def purchase_order_list(request):
+    orders = PurchaseOrder.objects.select_related('supplier').prefetch_related('items__product').all()
+    return render(request, 'inventory/purchase_order_list.html', {'orders': orders})
+
+
+def create_purchase_order(request):
+    if request.method == 'POST':
+        form = PurchaseOrderForm(request.POST)
+        formset = PurchaseOrderItemFormSet(request.POST)
+        if form.is_valid() and formset.is_valid():
+            po = form.save()
+            formset.instance = po
+            formset.save()
+            return redirect('purchase_order_list')
+    else:
+        form = PurchaseOrderForm()
+        formset = PurchaseOrderItemFormSet()
+    return render(request, 'inventory/purchase_order_form.html', {'form': form, 'formset': formset})
+
+
+@require_POST
+@transaction.atomic
+def receive_purchase_order(request, pk):
+    po = get_object_or_404(PurchaseOrder, pk=pk)
+    if po.status == PurchaseOrder.PENDING:
+        warehouse = Warehouse.objects.first()
+        for item in po.items.all():
+            StockTransaction.objects.create(
+                product=item.product, warehouse=warehouse, quantity=item.quantity, type=StockTransaction.IN
+            )
+        po.status = PurchaseOrder.COMPLETED
+        po.save()
+    return redirect('purchase_order_list')
