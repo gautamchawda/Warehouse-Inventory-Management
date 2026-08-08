@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -20,12 +21,37 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ig^l*(!d%y1+&hs2os619jy4$41zp+gm$cv3116h8cmu5ulm4b'
+# Falls back to the original insecure dev key so `runserver` still works with no setup;
+# Cloud Run should set a real SECRET_KEY env var.
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY', 'django-insecure-ig^l*(!d%y1+&hs2os619jy4$41zp+gm$cv3116h8cmu5ulm4b'
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Defaults to False so a deploy with no env vars set fails safe; set DEBUG=True
+# explicitly for local development if you're not using the runserver default below.
+DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = []
+# Comma-separated list, e.g. "myapp-abc123.a.run.app,mydomain.com"
+ALLOWED_HOSTS = [h for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h]
+
+# Cloud Run sets K_SERVICE on every service it runs, but doesn't expose the
+# actual *.run.app hostname (it includes a project hash/region you can't predict)
+# as an env var. Trust the wildcard subdomain instead so the service works out
+# of the box without needing ALLOWED_HOSTS set manually.
+if os.environ.get('K_SERVICE'):
+    ALLOWED_HOSTS.append('.run.app')
+    CSRF_TRUSTED_ORIGINS = ['https://*.run.app']
+
+# Cloud Run terminates HTTPS at its proxy and forwards requests internally over
+# HTTP, so without this Django thinks every request is insecure (breaking CSRF
+# checks on form submissions like login).
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# runserver's local default (DEBUG stays off unless DEBUG=True is set, but this
+# keeps `manage.py runserver` usable without any env vars at all).
+if not os.environ.get('K_SERVICE') and not ALLOWED_HOSTS:
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1']
 
 
 # Application definition
@@ -42,6 +68,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -73,6 +100,9 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
+# NOTE: SQLite on Cloud Run is ephemeral - the container filesystem doesn't persist
+# across deploys or idle restarts, so this data resets. Fine for a demo; swap in a
+# real database (e.g. Cloud SQL) before this needs to hold onto anything.
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -116,6 +146,14 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+# collectstatic puts everything here; whitenoise serves it straight from disk.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+STORAGES = {
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'product_list'
