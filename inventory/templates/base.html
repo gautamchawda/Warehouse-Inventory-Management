@@ -1,0 +1,36 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Warehouse Inventory{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'inventory/style.css' %}">
+</head>
+<body>
+    <header class="site-header">
+        <div class="site-header-inner">
+            <span class="site-title">Warehouse Inventory</span>
+            {% if user.is_authenticated %}
+            <nav class="site-nav">
+                <a href="{% url 'product_list' %}">Products</a>
+                <a href="{% url 'supplier_list' %}">Suppliers</a>
+                <a href="{% url 'purchase_order_list' %}">Purchase Orders</a>
+                <a href="{% url 'stock_transfer_list' %}">Stock Transfers</a>
+                <a href="{% url 'alert_list' %}">Alerts</a>
+                <a href="{% url 'reports' %}">Reports</a>
+                <a href="{% url 'dashboard' %}">Dashboard</a>
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="nav-link-button">Logout</button>
+                </form>
+            </nav>
+            <span class="site-user">{{ user.username }}{% if user.profile %} &middot; {{ user.profile.get_role_display }}{% endif %}</span>
+            {% endif %}
+        </div>
+    </header>
+    <main class="page">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

@@ -1,7 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Transfers &middot; Warehouse Inventory{% endblock %}
+
+{% block content %}
 <h1>Pending Stock Transfers</h1>
 
-<p><a href="{% url 'create_stock_transfer' %}">Request Stock Transfer</a></p>
-<p><a href="{% url 'product_list' %}">Back to Products</a></p>
+<div class="toolbar">
+    <a href="{% url 'create_stock_transfer' %}">Request Stock Transfer</a>
+</div>
 
 <table>
     <thead>
@@ -24,11 +30,11 @@
             <td>{{ transfer.request_date }}</td>
             <td>
                 {% if can_manage %}
-                <form method="post" action="{% url 'approve_stock_transfer' transfer.id %}" style="display: inline;">
+                <form method="post" action="{% url 'approve_stock_transfer' transfer.id %}" class="inline-form">
                     {% csrf_token %}
                     <button type="submit">Approve</button>
                 </form>
-                <form method="post" action="{% url 'reject_stock_transfer' transfer.id %}" style="display: inline;">
+                <form method="post" action="{% url 'reject_stock_transfer' transfer.id %}" class="inline-form">
                     {% csrf_token %}
                     <button type="submit">Reject</button>
                 </form>
@@ -38,3 +44,4 @@
         {% endfor %}
     </tbody>
 </table>
+{% endblock %}

@@ -1,9 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Receive Purchase Order &middot; Warehouse Inventory{% endblock %}
+
+{% block content %}
 <h1>Receive Purchase Order #{{ po.id }}</h1>
 
-<form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Receive</button>
-</form>
+<div class="card">
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Receive</button>
+    </form>
+</div>
 
-<a href="{% url 'purchase_order_list' %}">Back to Purchase Orders</a>
+<p><a href="{% url 'purchase_order_list' %}">Back to Purchase Orders</a></p>
+{% endblock %}

@@ -1,9 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Request Stock Transfer &middot; Warehouse Inventory{% endblock %}
+
+{% block content %}
 <h1>Request Stock Transfer</h1>
 
-<form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Request Transfer</button>
-</form>
+<div class="card">
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Request Transfer</button>
+    </form>
+</div>
 
-<a href="{% url 'stock_transfer_list' %}">Back to Stock Transfers</a>
+<p><a href="{% url 'stock_transfer_list' %}">Back to Stock Transfers</a></p>
+{% endblock %}

@@ -11,16 +11,21 @@ from .forms import (
     ReceivePurchaseOrderForm,
     StockMovementForm,
     StockTransferForm,
+    SupplierForm,
 )
-from .models import Alert, Product, PurchaseOrder, StockTransaction, StockTransfer, UserProfile
+from .models import Alert, Product, PurchaseOrder, StockTransaction, StockTransfer, Supplier, UserProfile
 
 
 def check_reorder_alert(product, warehouse):
+    # get_or_create (rather than create) means calling this repeatedly for the same
+    # product/warehouse pair won't spawn duplicate alerts while one is still OPEN.
     if product.stock_at(warehouse) <= product.reorder_level:
         Alert.objects.get_or_create(product=product, warehouse=warehouse, status=Alert.OPEN)
 
 
 def _user_role(user):
+    # Accounts without a UserProfile (e.g. a superuser made with createsuperuser) default
+    # to STAFF rather than erroring, so they can still use the app - just without manager rights.
     try:
         return user.profile.role
     except UserProfile.DoesNotExist:
@@ -32,6 +37,8 @@ def _can_manage(user):
 
 
 def _require_manager(request):
+    # Raises a 403 rather than redirecting: this guards actions (Approve/Reject/Receive/
+    # Resolve), not pages, so there's no login-style "next" flow to send the user through.
     if not _can_manage(request.user):
         raise PermissionDenied
 
@@ -62,6 +69,28 @@ def add_product(request):
         form.save()
         return redirect('product_list')
     return _render_product_list(request, product_form=form)
+
+
+def _render_supplier_list(request, supplier_form=None):
+    return render(request, 'inventory/supplier_list.html', {
+        'suppliers': Supplier.objects.all(),
+        'supplier_form': supplier_form or SupplierForm(),
+    })
+
+
+@login_required
+def supplier_list(request):
+    return _render_supplier_list(request)
+
+
+@login_required
+@require_POST
+def add_supplier(request):
+    form = SupplierForm(request.POST)
+    if form.is_valid():
+        form.save()
+        return redirect('supplier_list')
+    return _render_supplier_list(request, supplier_form=form)
 
 
 @login_required
@@ -126,12 +155,14 @@ def create_purchase_order(request):
 
 
 @login_required
-@transaction.atomic
+@transaction.atomic  # one StockTransaction per line item plus the status flip must all succeed together
 def receive_purchase_order(request, pk):
     _require_manager(request)
     po = get_object_or_404(PurchaseOrder, pk=pk)
     if request.method == 'POST':
         form = ReceivePurchaseOrderForm(request.POST)
+        # Re-checking PENDING here (not just relying on the UI hiding the button) stops a PO
+        # from being received twice, e.g. from a double form submit.
         if form.is_valid() and po.status == PurchaseOrder.PENDING:
             warehouse = form.cleaned_data['warehouse']
             for item in po.items.all():
@@ -172,7 +203,7 @@ def create_stock_transfer(request):
 
 @login_required
 @require_POST
-@transaction.atomic
+@transaction.atomic  # the OUT leg, the IN leg, and the status flip must all succeed together
 def approve_stock_transfer(request, pk):
     _require_manager(request)
     transfer = get_object_or_404(StockTransfer, pk=pk)
@@ -187,6 +218,8 @@ def approve_stock_transfer(request, pk):
         )
         transfer.status = StockTransfer.APPROVED
         transfer.save()
+        # Check both sides: the source warehouse may now be low, and (less commonly, if
+        # reorder_level is high enough) the destination could still be at or under it too.
         check_reorder_alert(transfer.product, transfer.from_warehouse)
         check_reorder_alert(transfer.product, transfer.to_warehouse)
     return redirect('stock_transfer_list')

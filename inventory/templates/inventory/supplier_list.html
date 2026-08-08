@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Suppliers &middot; Warehouse Inventory{% endblock %}
+
+{% block content %}
+<h1>Suppliers</h1>
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Contact Info</th>
+            <th>Address</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for supplier in suppliers %}
+        <tr>
+            <td>{{ supplier.name }}</td>
+            <td>{{ supplier.contact_info }}</td>
+            <td>{{ supplier.address }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3">No suppliers recorded.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<h2>Add Supplier</h2>
+<div class="card">
+    <form method="post" action="{% url 'add_supplier' %}">
+        {% csrf_token %}
+        {{ supplier_form.as_p }}
+        <button type="submit">Add Supplier</button>
+    </form>
+</div>
+{% endblock %}

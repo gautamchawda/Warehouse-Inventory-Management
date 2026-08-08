@@ -1,12 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Products &middot; Warehouse Inventory{% endblock %}
+
+{% block content %}
 <h1>Products</h1>
-
-<p>Logged in as {{ user.username }} ({{ user.profile.get_role_display }}) &mdash; <a href="{% url 'logout' %}">Log Out</a></p>
-
-<p><a href="{% url 'purchase_order_list' %}">Purchase Orders</a></p>
-<p><a href="{% url 'stock_transfer_list' %}">Stock Transfers</a></p>
-<p><a href="{% url 'alert_list' %}">Alerts</a></p>
-<p><a href="{% url 'reports' %}">Reports</a></p>
-<p><a href="{% url 'dashboard' %}">Dashboard</a></p>
 
 <table>
     <thead>
@@ -23,19 +20,20 @@
     </thead>
     <tbody>
         {% for product, stock_form in products_with_forms %}
-        <tr{% if product.current_stock <= product.reorder_level %} style="background-color: #ffdddd;"{% endif %}>
+        <tr{% if product.current_stock <= product.reorder_level %} class="low-stock"{% endif %}>
             <td>{{ product.name }}</td>
             <td>{{ product.barcode }}</td>
             <td>{{ product.category }}</td>
             <td>{{ product.unit_price }}</td>
             <td>{{ product.reorder_level }}</td>
             <td>
+                {# stock_by_warehouse is a method that returns a dict; Django templates call .items automatically here #}
                 {% for warehouse, qty in product.stock_by_warehouse.items %}
                     {{ warehouse }}: {{ qty }}<br>
                 {% empty %}
                     No stock recorded
                 {% endfor %}
-                {% if product.current_stock <= product.reorder_level %}<strong>[Low Stock]</strong>{% endif %}
+                {% if product.current_stock <= product.reorder_level %}<span class="tag-low-stock">[Low Stock]</span>{% endif %}
             </td>
             <td>
                 <a href="{% url 'edit_product' product.id %}">Edit</a>
@@ -54,8 +52,11 @@
 </table>
 
 <h2>Add Product</h2>
-<form method="post" action="{% url 'add_product' %}">
-    {% csrf_token %}
-    {{ product_form.as_p }}
-    <button type="submit">Add Product</button>
-</form>
+<div class="card">
+    <form method="post" action="{% url 'add_product' %}">
+        {% csrf_token %}
+        {{ product_form.as_p }}
+        <button type="submit">Add Product</button>
+    </form>
+</div>
+{% endblock %}

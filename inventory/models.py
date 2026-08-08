@@ -21,6 +21,7 @@ class Supplier(models.Model):
 class Product(models.Model):
     name = models.CharField(max_length=255)
     barcode = models.CharField(max_length=64, unique=True)
+    # PROTECT: deleting a category shouldn't be able to silently orphan products that still reference it.
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='products')
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     reorder_level = models.IntegerField(default=10)
@@ -28,6 +29,11 @@ class Product(models.Model):
     def __str__(self):
         return self.name
 
+    # These three stock methods all replay the same StockTransaction history but answer
+    # different questions:
+    #   current_stock      -> total across every warehouse (used for the low-stock badge)
+    #   stock_by_warehouse -> full per-warehouse breakdown (used on the product list/reports)
+    #   stock_at           -> total at one specific warehouse (used by the reorder-alert check)
     @property
     def current_stock(self):
         total = 0
@@ -167,8 +173,11 @@ class UserProfile(models.Model):
         (STAFF, 'Staff'),
     ]
 
+    # CASCADE here (unlike the PROTECT used elsewhere) is intentional: a profile has no
+    # meaning once its User is gone, so it should be deleted along with the account.
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile')
     role = models.CharField(max_length=14, choices=ROLE_CHOICES, default=STAFF)
+    # Nullable because Admins aren't necessarily tied to one branch.
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, null=True, blank=True, related_name='user_profiles')
 
     def __str__(self):

@@ -18,8 +18,10 @@ used yet in this project.
 - Database: **SQLite** (`db.sqlite3` in project root) — a switch to MySQL is
   planned for later but hasn't happened yet. Don't assume MySQL-specific
   behavior.
-- No frontend framework — plain Django templates, plain HTML/forms, no CSS
-  styling pass yet.
+- No frontend framework — plain Django templates. One shared `base.html`
+  layout with a top nav, and one plain CSS file
+  (`inventory/static/inventory/style.css`) for all styling — no build step,
+  no CSS framework.
 - No `requirements.txt` yet — dependencies are just whatever's in `venv/`
   (Django only, as of now).
 
@@ -58,13 +60,20 @@ includes:
 - Edit/Delete links per row.
 - A small per-row form to log a stock movement (quantity + IN/OUT).
 
-Everything is intentionally functional-over-pretty — plain Django forms
-rendered with `.as_p`, no CSS.
+Forms are still plain Django forms rendered with `.as_p` — styled via CSS,
+not restructured.
 
 ## Running the project
 
 ```bash
 source venv/bin/activate
 python manage.py migrate
+python manage.py collectstatic --noinput
 python manage.py runserver
 ```
+
+`collectstatic` is required even locally now: `DEBUG` defaults to `False`
+(see `core/settings.py`), and WhiteNoise indexes `STATIC_ROOT` at startup
+when `DEBUG` is off — if that directory doesn't exist yet, every request
+(not just static ones) 500s. Run `collectstatic` once after pulling changes
+that touch `inventory/static/`, or set `DEBUG=True` for a quick local run.
