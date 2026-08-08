@@ -29,11 +29,8 @@
                 </ul>
             </td>
             <td>
-                {% if order.status == 'PENDING' %}
-                <form method="post" action="{% url 'receive_purchase_order' order.id %}">
-                    {% csrf_token %}
-                    <button type="submit">Receive</button>
-                </form>
+                {% if order.status == 'PENDING' and can_manage %}
+                <a href="{% url 'receive_purchase_order' order.id %}">Receive</a>
                 {% endif %}
             </td>
         </tr>

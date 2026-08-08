@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -46,6 +47,15 @@ class Product(models.Model):
             else:
                 totals[txn.warehouse] -= txn.quantity
         return totals
+
+    def stock_at(self, warehouse):
+        total = 0
+        for txn in self.transactions.filter(warehouse=warehouse):
+            if txn.type == StockTransaction.IN:
+                total += txn.quantity
+            else:
+                total -= txn.quantity
+        return total
 
 
 class StockTransaction(models.Model):
@@ -107,3 +117,59 @@ class Warehouse(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class StockTransfer(models.Model):
+    REQUESTED = 'REQUESTED'
+    APPROVED = 'APPROVED'
+    REJECTED = 'REJECTED'
+    STATUS_CHOICES = [
+        (REQUESTED, 'Requested'),
+        (APPROVED, 'Approved'),
+        (REJECTED, 'Rejected'),
+    ]
+
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name='transfers')
+    from_warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name='transfers_out')
+    to_warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name='transfers_in')
+    quantity = models.PositiveIntegerField()
+    status = models.CharField(max_length=9, choices=STATUS_CHOICES, default=REQUESTED)
+    request_date = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.product.name}: {self.from_warehouse} -> {self.to_warehouse} ({self.quantity})"
+
+
+class Alert(models.Model):
+    OPEN = 'OPEN'
+    RESOLVED = 'RESOLVED'
+    STATUS_CHOICES = [
+        (OPEN, 'Open'),
+        (RESOLVED, 'Resolved'),
+    ]
+
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name='alerts')
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name='alerts')
+    alert_date = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=8, choices=STATUS_CHOICES, default=OPEN)
+
+    def __str__(self):
+        return f"{self.product.name} @ {self.warehouse.name} ({self.get_status_display()})"
+
+
+class UserProfile(models.Model):
+    ADMIN = 'ADMIN'
+    BRANCH_MANAGER = 'BRANCH_MANAGER'
+    STAFF = 'STAFF'
+    ROLE_CHOICES = [
+        (ADMIN, 'Admin'),
+        (BRANCH_MANAGER, 'Branch Manager'),
+        (STAFF, 'Staff'),
+    ]
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile')
+    role = models.CharField(max_length=14, choices=ROLE_CHOICES, default=STAFF)
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, null=True, blank=True, related_name='user_profiles')
+
+    def __str__(self):
+        return f"{self.user.username} ({self.get_role_display()})"

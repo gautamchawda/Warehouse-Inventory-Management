@@ -1,7 +1,7 @@
 from django import forms
 from django.forms import inlineformset_factory
 
-from .models import Product, PurchaseOrder, PurchaseOrderItem, StockTransaction
+from .models import Product, PurchaseOrder, PurchaseOrderItem, StockTransaction, StockTransfer, Warehouse
 
 
 class ProductForm(forms.ModelForm):
@@ -29,3 +29,13 @@ PurchaseOrderItemFormSet = inlineformset_factory(
     extra=3,
     can_delete=False,
 )
+
+
+class StockTransferForm(forms.ModelForm):
+    class Meta:
+        model = StockTransfer
+        fields = ['product', 'from_warehouse', 'to_warehouse', 'quantity']
+
+
+class ReceivePurchaseOrderForm(forms.Form):
+    warehouse = forms.ModelChoiceField(queryset=Warehouse.objects.all())

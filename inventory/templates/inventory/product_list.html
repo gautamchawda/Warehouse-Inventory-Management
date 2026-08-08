@@ -1,6 +1,12 @@
 <h1>Products</h1>
 
+<p>Logged in as {{ user.username }} ({{ user.profile.get_role_display }}) &mdash; <a href="{% url 'logout' %}">Log Out</a></p>
+
 <p><a href="{% url 'purchase_order_list' %}">Purchase Orders</a></p>
+<p><a href="{% url 'stock_transfer_list' %}">Stock Transfers</a></p>
+<p><a href="{% url 'alert_list' %}">Alerts</a></p>
+<p><a href="{% url 'reports' %}">Reports</a></p>
+<p><a href="{% url 'dashboard' %}">Dashboard</a></p>
 
 <table>
     <thead>

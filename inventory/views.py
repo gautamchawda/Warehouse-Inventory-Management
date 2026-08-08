@@ -1,9 +1,39 @@
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import ProductForm, PurchaseOrderForm, PurchaseOrderItemFormSet, StockMovementForm
-from .models import Product, PurchaseOrder, StockTransaction, Warehouse
+from .forms import (
+    ProductForm,
+    PurchaseOrderForm,
+    PurchaseOrderItemFormSet,
+    ReceivePurchaseOrderForm,
+    StockMovementForm,
+    StockTransferForm,
+)
+from .models import Alert, Product, PurchaseOrder, StockTransaction, StockTransfer, UserProfile
+
+
+def check_reorder_alert(product, warehouse):
+    if product.stock_at(warehouse) <= product.reorder_level:
+        Alert.objects.get_or_create(product=product, warehouse=warehouse, status=Alert.OPEN)
+
+
+def _user_role(user):
+    try:
+        return user.profile.role
+    except UserProfile.DoesNotExist:
+        return UserProfile.STAFF
+
+
+def _can_manage(user):
+    return _user_role(user) in (UserProfile.ADMIN, UserProfile.BRANCH_MANAGER)
+
+
+def _require_manager(request):
+    if not _can_manage(request.user):
+        raise PermissionDenied
 
 
 def _render_product_list(request, product_form=None, stock_forms=None):
@@ -19,10 +49,12 @@ def _render_product_list(request, product_form=None, stock_forms=None):
     })
 
 
+@login_required
 def product_list(request):
     return _render_product_list(request)
 
 
+@login_required
 @require_POST
 def add_product(request):
     form = ProductForm(request.POST)
@@ -32,6 +64,7 @@ def add_product(request):
     return _render_product_list(request, product_form=form)
 
 
+@login_required
 def edit_product(request, pk):
     product = get_object_or_404(Product, pk=pk)
     if request.method == 'POST':
@@ -44,6 +77,7 @@ def edit_product(request, pk):
     return render(request, 'inventory/product_edit.html', {'form': form, 'product': product})
 
 
+@login_required
 def delete_product(request, pk):
     product = get_object_or_404(Product, pk=pk)
     if request.method == 'POST':
@@ -52,6 +86,7 @@ def delete_product(request, pk):
     return render(request, 'inventory/product_confirm_delete.html', {'product': product})
 
 
+@login_required
 @require_POST
 def log_stock_movement(request, pk):
     product = get_object_or_404(Product, pk=pk)
@@ -60,15 +95,21 @@ def log_stock_movement(request, pk):
         txn = form.save(commit=False)
         txn.product = product
         txn.save()
+        check_reorder_alert(product, txn.warehouse)
         return redirect('product_list')
     return _render_product_list(request, stock_forms={product.id: form})
 
 
+@login_required
 def purchase_order_list(request):
     orders = PurchaseOrder.objects.select_related('supplier').prefetch_related('items__product').all()
-    return render(request, 'inventory/purchase_order_list.html', {'orders': orders})
+    return render(request, 'inventory/purchase_order_list.html', {
+        'orders': orders,
+        'can_manage': _can_manage(request.user),
+    })
 
 
+@login_required
 def create_purchase_order(request):
     if request.method == 'POST':
         form = PurchaseOrderForm(request.POST)
@@ -84,16 +125,127 @@ def create_purchase_order(request):
     return render(request, 'inventory/purchase_order_form.html', {'form': form, 'formset': formset})
 
 
-@require_POST
+@login_required
 @transaction.atomic
 def receive_purchase_order(request, pk):
+    _require_manager(request)
     po = get_object_or_404(PurchaseOrder, pk=pk)
-    if po.status == PurchaseOrder.PENDING:
-        warehouse = Warehouse.objects.first()
-        for item in po.items.all():
-            StockTransaction.objects.create(
-                product=item.product, warehouse=warehouse, quantity=item.quantity, type=StockTransaction.IN
-            )
-        po.status = PurchaseOrder.COMPLETED
-        po.save()
-    return redirect('purchase_order_list')
+    if request.method == 'POST':
+        form = ReceivePurchaseOrderForm(request.POST)
+        if form.is_valid() and po.status == PurchaseOrder.PENDING:
+            warehouse = form.cleaned_data['warehouse']
+            for item in po.items.all():
+                StockTransaction.objects.create(
+                    product=item.product, warehouse=warehouse, quantity=item.quantity, type=StockTransaction.IN
+                )
+                check_reorder_alert(item.product, warehouse)
+            po.status = PurchaseOrder.COMPLETED
+            po.save()
+            return redirect('purchase_order_list')
+    else:
+        form = ReceivePurchaseOrderForm()
+    return render(request, 'inventory/purchase_order_receive.html', {'form': form, 'po': po})
+
+
+@login_required
+def stock_transfer_list(request):
+    transfers = StockTransfer.objects.filter(status=StockTransfer.REQUESTED).select_related(
+        'product', 'from_warehouse', 'to_warehouse'
+    )
+    return render(request, 'inventory/stock_transfer_list.html', {
+        'transfers': transfers,
+        'can_manage': _can_manage(request.user),
+    })
+
+
+@login_required
+def create_stock_transfer(request):
+    if request.method == 'POST':
+        form = StockTransferForm(request.POST)
+        if form.is_valid():
+            form.save()
+            return redirect('stock_transfer_list')
+    else:
+        form = StockTransferForm()
+    return render(request, 'inventory/stock_transfer_form.html', {'form': form})
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def approve_stock_transfer(request, pk):
+    _require_manager(request)
+    transfer = get_object_or_404(StockTransfer, pk=pk)
+    if transfer.status == StockTransfer.REQUESTED:
+        StockTransaction.objects.create(
+            product=transfer.product, warehouse=transfer.from_warehouse,
+            quantity=transfer.quantity, type=StockTransaction.OUT
+        )
+        StockTransaction.objects.create(
+            product=transfer.product, warehouse=transfer.to_warehouse,
+            quantity=transfer.quantity, type=StockTransaction.IN
+        )
+        transfer.status = StockTransfer.APPROVED
+        transfer.save()
+        check_reorder_alert(transfer.product, transfer.from_warehouse)
+        check_reorder_alert(transfer.product, transfer.to_warehouse)
+    return redirect('stock_transfer_list')
+
+
+@login_required
+@require_POST
+def reject_stock_transfer(request, pk):
+    _require_manager(request)
+    transfer = get_object_or_404(StockTransfer, pk=pk)
+    if transfer.status == StockTransfer.REQUESTED:
+        transfer.status = StockTransfer.REJECTED
+        transfer.save()
+    return redirect('stock_transfer_list')
+
+
+@login_required
+def alert_list(request):
+    alerts = Alert.objects.filter(status=Alert.OPEN).select_related('product', 'warehouse')
+    return render(request, 'inventory/alert_list.html', {
+        'alerts': alerts,
+        'can_manage': _can_manage(request.user),
+    })
+
+
+@login_required
+@require_POST
+def resolve_alert(request, pk):
+    _require_manager(request)
+    alert = get_object_or_404(Alert, pk=pk)
+    if alert.status == Alert.OPEN:
+        alert.status = Alert.RESOLVED
+        alert.save()
+    return redirect('alert_list')
+
+
+@login_required
+def reports(request):
+    products = Product.objects.select_related('category').prefetch_related('transactions__warehouse').all()
+    stock_rows = []
+    for product in products:
+        for warehouse, qty in product.stock_by_warehouse().items():
+            stock_rows.append((product, warehouse, qty))
+
+    transfers = StockTransfer.objects.select_related('product', 'from_warehouse', 'to_warehouse').all()
+    purchase_orders = PurchaseOrder.objects.select_related('supplier').all()
+
+    return render(request, 'inventory/reports.html', {
+        'stock_rows': stock_rows,
+        'transfers': transfers,
+        'purchase_orders': purchase_orders,
+    })
+
+
+@login_required
+def dashboard(request):
+    return render(request, 'inventory/dashboard.html', {
+        'total_products': Product.objects.count(),
+        'open_alerts': Alert.objects.filter(status=Alert.OPEN).count(),
+        'pending_transfers': StockTransfer.objects.filter(status=StockTransfer.REQUESTED).count(),
+        'pending_purchase_orders': PurchaseOrder.objects.filter(status=PurchaseOrder.PENDING).count(),
+    })

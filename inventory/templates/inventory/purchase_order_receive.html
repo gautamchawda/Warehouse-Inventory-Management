@@ -1,0 +1,9 @@
+<h1>Receive Purchase Order #{{ po.id }}</h1>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Receive</button>
+</form>
+
+<a href="{% url 'purchase_order_list' %}">Back to Purchase Orders</a>
